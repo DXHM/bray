@@ -41,7 +41,7 @@ builds:
 archives:
   - id: default
     name_template: >-
-      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}
     formats:
       - tar.gz
     format_overrides:
