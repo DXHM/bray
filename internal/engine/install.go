@@ -46,16 +46,43 @@ func InstallCore(p config.Paths, s config.Settings, version string, out io.Write
 	if out == nil {
 		out = io.Discard
 	}
-	rel, err := fetchRelease(version)
-	if err != nil {
-		return "", err
+	rel, apiErr := fetchRelease(version)
+	var (
+		asset Asset
+		tag   string
+	)
+	if apiErr == nil {
+		if a, err := pickAsset(rel.Assets); err == nil {
+			asset, tag = a, rel.Tag
+		} else {
+			apiErr = err
+		}
 	}
-	asset, err := pickAsset(rel.Assets)
-	if err != nil {
-		return "", err
+	if apiErr != nil {
+		// API 被限流/污染时退化为：读 releases/latest 跳转拿 tag，再按 mihomo 的命名规则拼地址
+		tag = strings.TrimSpace(version)
+		if tag == "" {
+			t, err := latestTag()
+			if err != nil {
+				return "", fmt.Errorf("%v（直连 release 页也失败：%w）", apiErr, err)
+			}
+			tag = t
+		}
+		if !strings.HasPrefix(tag, "v") {
+			tag = "v" + tag
+		}
+		name, ok := assetName(tag)
+		if !ok {
+			return "", apiErr
+		}
+		fmt.Fprintln(out, "GitHub API 不可用，改为直接构造下载地址…")
+		asset = Asset{
+			Name: name,
+			URL:  "https://github.com/" + coreRepo + "/releases/download/" + tag + "/" + name,
+		}
 	}
 	url := asset.URL
-	fmt.Fprintf(out, "正在下载 %s（%.1f MB）…\n", asset.Name, float64(asset.Size)/1024/1024)
+	fmt.Fprintf(out, "正在下载 %s…\n", asset.Name)
 
 	tmp, err := download(url, s.GitHubMirror, out)
 	if err != nil {
@@ -94,10 +121,58 @@ func InstallCore(p config.Paths, s config.Settings, version string, out io.Write
 	p.Chown(p.CoreFile)
 	v := CoreVersion(p.CoreFile)
 	if v == "" {
-		return rel.Tag, fmt.Errorf("内核已下载但无法执行（可能是架构不匹配）：%s", p.CoreFile)
+		return tag, fmt.Errorf("内核已下载但无法执行（可能是架构不匹配）：%s", p.CoreFile)
 	}
 	fmt.Fprintf(out, "内核就绪：%s\n", v)
-	return rel.Tag, nil
+	return tag, nil
+}
+
+// assetName 按 mihomo 的产物命名规则拼文件名，用于 GitHub API 不可用时直接下载。
+func assetName(tag string) (string, bool) {
+	arch := map[string]string{
+		"amd64": "amd64",
+		"arm64": "arm64",
+		"386":   "386",
+		"arm":   "armv7",
+	}[runtime.GOARCH]
+	if arch == "" {
+		return "", false
+	}
+	switch runtime.GOOS {
+	case "windows":
+		return fmt.Sprintf("mihomo-windows-%s-%s.zip", arch, tag), true
+	case "darwin":
+		return fmt.Sprintf("mihomo-darwin-%s-%s.gz", arch, tag), true
+	default:
+		return fmt.Sprintf("mihomo-linux-%s-%s.gz", arch, tag), true
+	}
+}
+
+// latestTag 通过 releases/latest 的 302 跳转取最新 tag，绕开 GitHub API 的匿名限流。
+func latestTag() (string, error) {
+	client := &http.Client{
+		Timeout: 20 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	var lastErr error
+	for _, base := range []string{"https://github.com", "https://ghfast.top/https://github.com"} {
+		resp, err := client.Get(base + "/" + coreRepo + "/releases/latest")
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		loc := resp.Header.Get("Location")
+		resp.Body.Close()
+		if i := strings.LastIndex(loc, "/tag/"); i > 0 {
+			if tag := strings.TrimSpace(loc[i+5:]); tag != "" {
+				return tag, nil
+			}
+		}
+		lastErr = fmt.Errorf("%s 没有返回跳转地址", base)
+	}
+	return "", lastErr
 }
 
 func fetchRelease(version string) (*Release, error) {

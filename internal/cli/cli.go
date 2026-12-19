@@ -11,7 +11,7 @@ import (
 
 // 构建信息，由 -ldflags 注入。
 var (
-	Version   = "0.1.1"
+	Version   = "0.1.2"
 	Commit    = "none"
 	BuildDate = "unknown"
 )

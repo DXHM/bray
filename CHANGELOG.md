@@ -4,6 +4,12 @@
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-19
+
+### Fixed
+
+- `core install` 完全依赖 GitHub API，遇到匿名限流（403）直接失败。现在会退化为读取 `releases/latest` 的 302 跳转取版本号，再按 mihomo 的产物命名规则直接拼下载地址，不再需要 API
+
 ## [0.1.1] - 2026-12-19
 
 ### Fixed
