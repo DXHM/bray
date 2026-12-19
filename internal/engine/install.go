@@ -118,6 +118,10 @@ func InstallCore(p config.Paths, s config.Settings, version string, out io.Write
 			return "", err
 		}
 	}
+	// 跨分区复制会丢掉可执行位，这里统一再设一次
+	if err := os.Chmod(p.CoreFile, 0o755); err != nil {
+		return "", err
+	}
 	p.Chown(p.CoreFile)
 	v := CoreVersion(p.CoreFile)
 	if v == "" {
@@ -404,7 +408,7 @@ func copyFile(src, dst string) error {
 	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 		return err
 	}
-	out, err := os.Create(dst)
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {
 		return err
 	}
