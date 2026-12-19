@@ -4,6 +4,14 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-19
+
+### Fixed
+
+- 版本信息注入失效：`cmd/bray/main.go` 里重复定义的 `version/commit/buildDate` 覆盖了 ldflags 注入值，`bray version` 一直显示 `commit none / built unknown`
+- arm 产物命名为 `armv6`，与 `install.sh` 期望的 `armv7` 不一致；构建固定 `GOARM=7`
+- `install.sh` 查询 latest 时依赖 GitHub API，匿名访问被限流（403）就整条安装失败；改为先读 `releases/latest` 的 302 跳转，再回落 API
+
 ## [0.1.0] - 2026-12-19
 
 首个可用版本。

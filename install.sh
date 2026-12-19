@@ -40,10 +40,16 @@ esac
 
 if [ -z "$VERSION" ]; then
   info "查询最新版本…"
-  VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
-    | grep -m1 '"tag_name"' \
-    | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')"
-  [ -n "$VERSION" ] || die "获取最新版本失败，可指定：BRAY_VERSION=v0.1.0"
+  # 优先读 releases/latest 的 302 跳转取 tag，可绕过 GitHub API 的匿名限流
+  VERSION="$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
+    "https://github.com/$REPO/releases/latest" 2>/dev/null \
+    | sed -nE 's#.*/tag/([^/]+)$#\1#p')"
+  if [ -z "$VERSION" ]; then
+    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" \
+      | grep -m1 '"tag_name"' \
+      | sed -E 's/.*"tag_name": *"([^"]+)".*/\1/')"
+  fi
+  [ -n "$VERSION" ] || die "获取最新版本失败，可指定：BRAY_VERSION=v0.1.1"
 fi
 
 BASE="${VERSION#v}"

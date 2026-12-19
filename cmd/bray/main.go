@@ -1,4 +1,7 @@
 // Command bray 是 Linux 下轻量级的代理命令行管理器。
+//
+// 版本信息由构建时通过 ldflags 注入 internal/cli 的 Version / Commit / BuildDate，
+// 这里不再重复定义，否则会覆盖注入值。
 package main
 
 import (
@@ -7,15 +10,6 @@ import (
 	"github.com/DXHM/bray/internal/cli"
 )
 
-var (
-	version   = "0.1.0"
-	commit    = "none"
-	buildDate = "unknown"
-)
-
 func main() {
-	cli.Version = version
-	cli.Commit = commit
-	cli.BuildDate = buildDate
 	os.Exit(cli.Run(os.Args[1:]))
 }
