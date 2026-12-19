@@ -1,0 +1,29 @@
+# Bray 全局代理（mihomo TUN）systemd 单元示例
+#
+# 推荐直接执行：
+#   sudo bray service install
+#
+# 手动安装时：
+#   1. 把下面的 %h 换成你的家目录绝对路径（root 运行服务也读这份配置）
+#   2. 把 /usr/local/bin/bray 换成实际路径
+#   3. sudo cp deploy/bray.service /etc/systemd/system/bray.service
+#      sudo systemctl daemon-reload
+#      sudo systemctl enable --now bray
+
+[Unit]
+Description=Bray 全局代理 (mihomo TUN)
+Documentation=https://github.com/DXHM/bray
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+Environment=BRAY_HOME=%h
+ExecStart=/usr/local/bin/bray on -f -m global
+ExecStop=/usr/local/bin/bray off
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
