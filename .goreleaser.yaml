@@ -28,6 +28,8 @@ builds:
       - arm64
       - "386"
       - arm
+    goarm:
+      - "7"
     ignore:
       - goos: darwin
         goarch: arm
